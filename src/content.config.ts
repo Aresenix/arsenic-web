@@ -32,6 +32,8 @@ const blog = defineCollection({
       authors: z.array(reference("authors")),
       image: image().optional(),
       draft: z.boolean().optional(),
+      // Still has its own page, but isn't listed on the Blog page (e.g. it's shown under Projects).
+      unlisted: z.boolean().optional(),
     }),
 })
 
@@ -44,7 +46,8 @@ const projects = defineCollection({
     z.object({
       name: z.string(),
       description: z.string(),
-      link: z.url(),
+      // A full URL, or a path on this site like "/blog/my-post".
+      link: z.url().or(z.string().startsWith("/")),
       tags: z.array(z.string()).optional(),
       image: image().optional(),
       startDate: z.coerce.date().optional(),

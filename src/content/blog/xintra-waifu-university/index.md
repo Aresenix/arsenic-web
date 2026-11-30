@@ -3,6 +3,7 @@ title: "XINTRA Lab Write-up: Waifu University"
 description: "Investigating an AlphV/BlackCat ransomware emulation, from an MFA-fatigued Entra ID login to domain dominance and encrypted files."
 date: 2026-11-22
 image: ./assets/banner.png
+unlisted: true
 authors:
   - arsenic
 tags:

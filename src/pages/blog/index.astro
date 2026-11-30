@@ -4,15 +4,23 @@ import MetaPage from "@/components/MetaPage.astro"
 import Layout from "@/layouts/Layout.astro"
 import { getPosts } from "@/lib/content"
 
-const posts = await getPosts()
+const posts = (await getPosts()).filter((post) => !post.data.unlisted)
 ---
 
 <Layout>
   <MetaPage slot="head" title="Blog" />
   <h1 class="typewriter">Blog</h1>
-  <ul>
-    {posts.map((post) => <BlogCard post={post} />)}
-  </ul>
+  {
+    posts.length > 0 ? (
+      <ul>
+        {posts.map((post) => <BlogCard post={post} />)}
+      </ul>
+    ) : (
+      <p class="empty">
+        Blog in progress :3c... You will see them as soon as I have a write up!
+      </p>
+    )
+  }
 </Layout>
 
 <style>
@@ -39,6 +47,11 @@ const posts = await getPosts()
     display: flex;
     flex-direction: column;
     gap: var(--space-m);
+  }
+
+  .empty {
+    font-size: var(--step-0);
+    color: var(--muted-foreground);
   }
 
   @keyframes type {
