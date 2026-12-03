@@ -216,45 +216,80 @@ import Envelope from "@/assets/devices/envelope.svg"
 </style>
 
 <script>
-  import { coverFor } from "@/lib/covers"
+  import { customCover, DEFAULT_COVER } from "@/lib/covers"
 
-  const KEY = import.meta.env.PUBLIC_LASTFM_KEY
-  const USER = import.meta.env.PUBLIC_LASTFM_USER
-  const PLACEHOLDER = "2a96cbd8b46e442fc41c2b86b821562f"
+  // ListenBrainz is public: no API key needed, just the username.
+  const USER = "arcynyx"
+  const API = `https://api.listenbrainz.org/1/user/${USER}`
+
+  type Track = {
+    artist_name: string
+    track_name: string
+    additional_info?: { spotify_id?: string }
+    mbid_mapping?: { caa_id?: number; caa_release_mbid?: string }
+  }
+
+  // Spotify's public embed info gives the exact cover for a Spotify track link (no login needed).
+  const spotifyCache = new Map<string, string | undefined>()
+  async function spotifyCover(track: Track) {
+    const link = track.additional_info?.spotify_id
+    if (!link?.startsWith("https://open.spotify.com/")) return undefined
+    if (spotifyCache.has(link)) return spotifyCache.get(link)
+    let url: string | undefined
+    try {
+      const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(link)}`)
+      if (res.ok) url = (await res.json())?.thumbnail_url
+    } catch {}
+    spotifyCache.set(link, url)
+    return url
+  }
+
+  const sameSong = (a: Track, b: Track) =>
+    a.artist_name.toLowerCase() === b.artist_name.toLowerCase() &&
+    a.track_name.toLowerCase() === b.track_name.toLowerCase()
+
+  // ListenBrainz links finished listens to the Cover Art Archive; "now playing" usually isn't linked yet.
+  function caaCover(track?: Track) {
+    const m = track?.mbid_mapping
+    return m?.caa_id && m.caa_release_mbid
+      ? `https://coverartarchive.org/release/${m.caa_release_mbid}/${m.caa_id}-500.jpg`
+      : undefined
+  }
 
   async function update(card: HTMLElement) {
-    if (!KEY || !USER) return
-    const url =
-      `https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks` +
-      `&user=${encodeURIComponent(USER)}&api_key=${KEY}&limit=1&format=json`
     try {
-      const res = await fetch(url)
-      const data = await res.json()
-      const raw = data?.recenttracks?.track
-      const track = Array.isArray(raw) ? raw[0] : raw
+      const [now, recent] = await Promise.all([
+        fetch(`${API}/playing-now`).then((r) => r.json()),
+        fetch(`${API}/listens?count=25`).then((r) => r.json()),
+      ])
+      const playingTrack: Track | undefined = now?.payload?.listens?.[0]?.track_metadata
+      const history: Track[] = (recent?.payload?.listens ?? []).map((l: any) => l.track_metadata)
+      const track = playingTrack ?? history[0]
       if (!track) return
 
-      const playing = track["@attr"]?.nowplaying === "true"
+      const playing = Boolean(playingTrack)
       card.querySelector(".label")!.textContent = playing
         ? "listening to.."
         : "last played.."
-      card.querySelector(".song")!.textContent = track.name
-      card.querySelector(".artist")!.textContent = track.artist?.["#text"] ?? ""
+      card.querySelector(".song")!.textContent = track.track_name
+      card.querySelector(".artist")!.textContent = track.artist_name
       card.querySelector(".bar")!.classList.toggle("playing", playing)
 
+      // Cover: your custom one, else Spotify's, else the Cover Art Archive's, else the default.
       const img = card.querySelector<HTMLImageElement>(".art img")!
-      let src = track.image?.find((i: any) => i.size === "extralarge")?.["#text"]
-      if (!src || src.includes(PLACEHOLDER)) {
-        src = coverFor(track.artist?.["#text"] ?? "", track.name)
+      const src =
+        customCover(track.artist_name, track.track_name) ??
+        (await spotifyCover(track)) ??
+        caaCover(track) ??
+        caaCover(history.find((t) => sameSong(t, track) && caaCover(t))) ??
+        DEFAULT_COVER
+      img.onerror = () => {
+        if (img.getAttribute("src") !== DEFAULT_COVER) img.src = DEFAULT_COVER
       }
-      if (src && !src.includes(PLACEHOLDER)) {
-        img.src = src
-        img.hidden = false
-      } else {
-        img.hidden = true
-      }
+      if (img.getAttribute("src") !== src) img.src = src
+      img.hidden = false
     } catch {
-      // keep the placeholder text if the request fails
+      // keep whatever is showing if the request fails
     }
   }
 
