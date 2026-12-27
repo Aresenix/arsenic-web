@@ -463,7 +463,7 @@ I went back to Windows Event Log and re-checked what seems to be out of place/su
 
 Question 3, “What was the name of the DLL installed onto one of the domain controller's processes to monitor for credentials?”. I had to do some troubleshooting for this one. My initial query was to go with “event.code: ‘7’”, but that wasn't recorded at all. “event.code: ‘1’” and “event.code: ‘11’” would take quite a while to comb through-- and after some searching, I discovered “event.code: ‘4688’” ([u/TheHappiestHam, "Is Event 4688 a Useful Method of Detecting Process/DLL Injection?"](https://www.reddit.com/r/antivirus/comments/17bep1e/is_event_id_4688_a_useful_method_of_detecting/)). In here, I went to do my query of “event.code: ‘4688’” and “host.name: ‘cc-dc-01’” and “\*.dll”. Surprisingly, those logged absolutely nothing. I went to Midwinter's Waifu University writeup, and saw their KQL query.
 
-It was roughly the same with a few tweaks. I went to consult to [my mentor](https://x.com/bri5ee) and told him the trouble I was going through, and double checked what exactly I did wrong if \*.dll by itself actually showed queries. He told me that in this specific instance, the KQL query specifically requires you to do \*.dll\* due to \*.dll interpreting it as .dll" instead of .dll, the way \*.dll\* would. I mentally noted (and physically noted) that for all other EDRs I will be coming across. I refined my query and did “event.code: ‘4688’”, “host.name: ‘cc-dc-01’”, \*.dll\*, and restricted the time to be around 3/6/2024 - 3/7/2024. I only saw 18 documents, and it even logged “winlog.event_data.CommandLine”! I scrolled down and found the answer, PTASpy.dll.
+It was roughly the same with a few tweaks. I went to consult to my mentor and told him the trouble I was going through, and double checked what exactly I did wrong if \*.dll by itself actually showed queries. He told me that in this specific instance, the KQL query specifically requires you to do \*.dll\* due to \*.dll interpreting it as .dll" instead of .dll, the way \*.dll\* would. I mentally noted (and physically noted) that for all other EDRs I will be coming across. I refined my query and did “event.code: ‘4688’”, “host.name: ‘cc-dc-01’”, \*.dll\*, and restricted the time to be around 3/6/2024 - 3/7/2024. I only saw 18 documents, and it even logged “winlog.event_data.CommandLine”! I scrolled down and found the answer, PTASpy.dll.
 
 ![Figure 61: PTASpy.dll is injected for credential monitoring.](./assets/image43.png)
 
@@ -670,10 +670,6 @@ Videos
 Other Write-ups
 
 - Midwinter. "Waifu University Write Up." \[No longer publicly available as of November 2026\]
-
-People Consulted
-
-- [@bri5ee](https://x.com/bri5ee) — consulted during the investigation AND introduced me to this lab :3
 
 Unusual Tools Discovered
 
